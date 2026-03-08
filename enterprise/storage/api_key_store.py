@@ -31,11 +31,8 @@ class ApiKeyStore:
         Args:
             user_id: The ID of the user to create the key for
             name: Optional name for the key
-            expires_at: Optional expiration datetime in UTC. May be timezone-aware
-                (tzinfo will be stripped before writing) or timezone-naive (assumed
-                UTC). The underlying column is TIMESTAMP WITHOUT TIME ZONE, so all
-                values are stored and compared as naive UTC. Use ``datetime.now(UTC)``
-                as the basis for any relative expiry.
+            expires_at: Expiration datetime in UTC. Timezone info is stripped before
+                writing to the TIMESTAMP WITHOUT TIME ZONE column.
 
         Returns:
             The generated API key
@@ -46,8 +43,7 @@ class ApiKeyStore:
             raise ValueError(f"User not found: {user_id}")
         org_id = user.current_org_id
 
-        # Strip tzinfo: the column is TIMESTAMP WITHOUT TIME ZONE and asyncpg
-        # cannot encode a timezone-aware datetime into a timezone-naive column.
+        # Column is TIMESTAMP WITHOUT TIME ZONE; strip tzinfo before writing.
         if expires_at is not None and expires_at.tzinfo is not None:
             expires_at = expires_at.replace(tzinfo=None)
 
@@ -75,8 +71,7 @@ class ApiKeyStore:
             if not key_record:
                 return None
 
-            # Check if the key has expired. expires_at is stored as naive UTC
-            # (TIMESTAMP WITHOUT TIME ZONE); re-attach UTC for comparison.
+            # expires_at is stored as naive UTC; re-attach tzinfo for comparison.
             if key_record.expires_at:
                 expires_at = key_record.expires_at
                 if expires_at.tzinfo is None:
